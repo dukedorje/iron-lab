@@ -33,6 +33,9 @@ The "when this would change" section is the important one. A position note witho
 - [`foundations.md`](./foundations.md) — the intellectual starting point: one constraint (bandwidth), three layers (algorithm / schedule / routing), the view from a tile, memory as geography, DMA as the game, and the six-step kernel design workflow
 - [`gpu-fpga-aie-spectrum.md`](./gpu-fpga-aie-spectrum.md) — where AIE sits between GPUs and FPGAs, why GPU programming doesn't need the three-layer discipline, and what carries over from FPGA engineering
 - [`parakeet-mapping.md`](./parakeet-mapping.md) — operator inventory validated against the actual INT8 ONNX checkpoint, with shapes, stationarity priors, SRAM budgets, implementation order, and the head-parallel vs layer-parallel analysis
+- [`tooling-and-scheduling.md`](./tooling-and-scheduling.md) — how we keep the three layers separate in practice, the bottom-up DSL strategy, tool evaluations (IRON, Exo, IREE, Timeloop), and the no-simulator reality
+- [`solver-aided-scheduling.md`](./solver-aided-scheduling.md) — SMT/ILP for tile assignment and operator placement, the Exo+solver synergy, three levels of application (per-operator → block placement → encoder-wide), and the Phase 2 litmus test
+- [`process-calculi-and-aie.md`](./process-calculi-and-aie.md) — pi-calculus, CSP, session types, and rho-calculus applied to AIE: CSP as the runtime model, session types for FIFO protocol verification, pi-calculus for design-space reasoning, rho-calculus for the schedule meta-layer
 - [`interaction-combinators-and-dataflow.md`](./interaction-combinators-and-dataflow.md) — whether interaction nets / HVM2 are a viable compilation model for AIE, and why the mental model is useful even when the implementation target isn't
 
 ## Planned entries
