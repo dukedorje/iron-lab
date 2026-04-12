@@ -1,0 +1,45 @@
+# Theory
+
+Focused theoretical discussions, position notes, and intellectual explorations that don't belong in the main architecture or vision docs but are too substantive to drop.
+
+## What goes here
+
+- **Position notes.** When we've taken an explicit stance on a design question and want to preserve the reasoning so we don't relitigate it casually.
+- **Intellectual explorations.** Essays on abstractions, mental models, or alternative approaches we're evaluating.
+- **"Why not X" notes.** When we've considered a technology, DSL, or approach and decided against it, with the honest reasoning and the conditions under which we'd revisit.
+- **Open questions.** Things we don't know yet but want to come back to, with enough context that future-us can pick up the thread.
+
+## What does not go here
+
+- **Implementation details** → [`../architecture.md`](../architecture.md)
+- **Phase plans** → [`../roadmap.md`](../roadmap.md) and [`../research-agenda.md`](../research-agenda.md)
+- **External research synthesis** → [`../research/`](../research/)
+- **How-tos and tutorials** → [`../`](../) top level
+- **Vendor documentation summaries** → [`../research/`](../research/)
+
+## Entry shape
+
+Every entry in this directory should include, near the top:
+
+1. A **question** it's answering (one sentence)
+2. A **position** — or an explicit "unresolved" with a note on what would resolve it
+3. The **reasoning** — honest, with the weak points acknowledged
+4. **When this would change** — specific conditions that would flip the position
+
+The "when this would change" section is the important one. A position note without a falsification condition is just an opinion. The point of writing these down is to make it easy for future-us (or a contributor) to check whether the reasoning still applies, or whether something about the world has shifted enough to re-open the question.
+
+## Current entries
+
+- [`interaction-combinators-and-dataflow.md`](./interaction-combinators-and-dataflow.md) — whether interaction nets / HVM2 are a viable compilation model for AIE, and why the mental model is useful even when the implementation target isn't.
+
+## Planned entries
+
+These are the output slots for Phase A–E of [`../research-agenda.md`](../research-agenda.md):
+
+- `foundations.md` — vocabulary and core ideas from Kung, Halide, Exo, Eyeriss, TPU (Phase A)
+- `mental-models.md` — the 10 framings expanded with examples (Phase B)
+- `aie-reality.md` — the gap between general dataflow theory and what AIE hardware actually provides (Phase C)
+- `parakeet-mapping.md` — operator-by-operator mapping priors (Phase D)
+- `tooling-evaluation.md` — hands-on assessments of Exo, IREE AIE, Timeloop, etc. (Phase E)
+
+Additional entries may be added as specific theoretical questions come up. There is no rule that entries must correspond to research agenda phases.

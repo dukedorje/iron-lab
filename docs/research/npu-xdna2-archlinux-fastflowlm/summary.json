@@ -1,0 +1,145 @@
+{
+  "question": "Is it doable to get the AMD Ryzen AI XDNA2 NPU working on Arch Linux for local LLM inference, as the Framework community forum users claim? What exactly did they patch/configure, what components are required, why does it work, and what are the tradeoffs vs using the iGPU/CPU?",
+  "mode": "research",
+  "status": "complete",
+  "confidence": "high",
+  "executive_summary": "Yes, running the AMD XDNA2 NPU for local LLM inference on Arch Linux is doable today (April 2026) and reasonably straightforward. The entire stack is packaged in [extra]/[extra-testing]: install `linux linux-firmware linux-firmware-other xrt xrt-plugin-amdxdna fastflowlm`, set `DefaultLimitMEMLOCK=infinity`, and run `flm pull <model> && flm serve` for an OpenAI-compatible HTTP endpoint. There is no kernel patch — the in-tree amdxdna driver landed in Linux 6.14 and the 'patch' from the Framework forum guide is four sed lines in the official Arch xrt-plugin-amdxdna PKGBUILD handling CPACK, -Werror, kernel-module exclusion, and DRM include paths. Supported SKUs are Strix Point (NPU4), Strix Halo (NPU5), and Krackan Point (NPU6); XDNA1 (Phoenix/Hawk Point) is NOT supported by FastFlowLM. Tradeoff: the iGPU via Vulkan llama.cpp still wins on raw throughput for 8B+ dense models and dominates on model flexibility (any GGUF vs FastFlowLM's curated closed-binary zoo); the NPU wins decisively on power (<2W vendor-claimed vs ~15-25W iGPU, ~11x efficiency) and on prefill/TTFT via AMD's hybrid NPU-prefill+iGPU-decode design. For always-on background inference in a Tauri app the NPU is attractive; for heavy user-facing queries the iGPU is the better default.",
+  "key_findings": [
+    {
+      "finding": "The 'patch' is userspace CMake glue, not a kernel patch — four sed lines in the official Arch xrt-plugin-amdxdna PKGBUILD handle GCC 15 -Werror, Ubuntu CPACK removal, out-of-tree kernel module exclusion, and Arch DRM include paths.",
+      "confidence": "high",
+      "sources": [
+        "hypotheses/h1-kernel-stack/findings.md",
+        "https://gitlab.archlinux.org/archlinux/packaging/packages/xrt-plugin-amdxdna",
+        "https://community.frame.work/t/guide-use-npu-xdna2-with-arch-linux-and-fastflowlm/80879"
+      ]
+    },
+    {
+      "finding": "amdxdna landed in mainline Linux 6.14 (not 6.11); on kernel 6.19 the driver ships in-tree with the standard Arch `linux` package and no DKMS is required in principle.",
+      "confidence": "high",
+      "sources": [
+        "hypotheses/h1-kernel-stack/findings.md",
+        "https://github.com/amd/xdna-driver",
+        "https://www.phoronix.com/news/Linux-6.14-DRM-Feature-Pull",
+        "https://kernelnewbies.org/Linux_6.11"
+      ]
+    },
+    {
+      "finding": "FastFlowLM is NOT a VitisAI ONNX Runtime wrapper — it is an independent runtime using IRON+AIE-MLIR to program XDNA2 tiles directly, with proprietary closed NPU kernel binaries under a dual license (MIT orchestration, proprietary kernels, free under $10M ARR). Active project, v0.9.38 April 2026.",
+      "confidence": "high",
+      "sources": [
+        "hypotheses/h2-fastflowlm-arch/findings.md",
+        "https://github.com/FastFlowLM/FastFlowLM",
+        "https://github.com/hpenedones/fastflowlm-docker"
+      ]
+    },
+    {
+      "finding": "FastFlowLM exposes an OpenAI-compatible HTTP API via `flm serve`, making it a drop-in backend for morphist/Svelte/Tauri without any translation shim.",
+      "confidence": "high",
+      "sources": [
+        "hypotheses/h2-fastflowlm-arch/findings.md",
+        "https://fastflowlm.com/",
+        "https://deepwiki.com/lemonade-sdk/lemonade/6.3-fastflowlm-backend"
+      ]
+    },
+    {
+      "finding": "AMD's official RyzenAI-SW / VitisAI EP Linux path is NOT functional as of April 2026 — VitisAI EP on Linux fails with missing voe wheel, C++ ABI segfaults; AMD confirms 'RyzenAI SW 1.4 does not allow running models on Linux just yet'. FastFlowLM is the only working community Linux path.",
+      "confidence": "high",
+      "sources": [
+        "hypotheses/h2-fastflowlm-arch/findings.md",
+        "https://github.com/amd/RyzenAI-SW/issues/341",
+        "https://github.com/amd/RyzenAI-SW/issues/178"
+      ]
+    },
+    {
+      "finding": "Supported SKUs: Strix Point NPU4 (1022:17f0 rev 0x10, fw amdnpu/17f0_10/), Strix Halo NPU5 (1022:17f0 rev 0x11, fw amdnpu/17f0_11/), Krackan Point NPU6 (1022:17f0 rev 0x20, shares NPU4 firmware directory). Phoenix/Hawk Point NPU1 has driver+firmware but FastFlowLM is XDNA2-only so no LLM path exists for XDNA1.",
+      "confidence": "high",
+      "sources": [
+        "hypotheses/h4-firmware-gate/findings.md",
+        "https://github.com/amd/xdna-driver/blob/main/drivers/accel/amdxdna/npu4_regs.c",
+        "https://github.com/amd/xdna-driver/blob/main/drivers/accel/amdxdna/npu6_regs.c",
+        "https://wiki.gentoo.org/wiki/User:Lockal/AMDXDNA"
+      ]
+    },
+    {
+      "finding": "Firmware is present in `linux-firmware-other` (20260309+) for NPU1/NPU4/NPU5, and NPU6 shares NPU4's directory in-tree — but the out-of-tree amdxdna-dkms driver uses a different filename (`npu.dev.sbin`) that is NOT shipped by linux-firmware-other; DKMS users need firmware from drm-firmware amd-ipu-staging branch.",
+      "confidence": "high",
+      "sources": [
+        "hypotheses/h4-firmware-gate/findings.md",
+        "https://wiki.gentoo.org/wiki/User:Lockal/AMDXDNA",
+        "https://bugs.launchpad.net/ubuntu/+source/linux-firmware/+bug/2098979"
+      ]
+    },
+    {
+      "finding": "NPU decode throughput (vendor-reported, one third-party corroboration): Llama 3.2 1B ~66 t/s, Llama 3.2 3B ~28 t/s, GPT-OSS-20B MoE ~18-19 t/s (community confirmed), all under ~2W total CPU+NPU power. No independently measured 8B dense decode number exists — this is the single most important missing data point.",
+      "confidence": "medium",
+      "sources": [
+        "hypotheses/h3-perf-vs-igpu/findings.md",
+        "https://fastflowlm.com/",
+        "https://community.frame.work/t/guide-use-npu-xdna2-with-arch-linux-and-fastflowlm/80879"
+      ]
+    },
+    {
+      "finding": "iGPU (Radeon 890M) via Vulkan llama.cpp on the same hardware measures 13.4 t/s on Qwen3-8B Q4_K_M and 23.4 t/s on gpt-oss-20B MXFP4 at performance profile (multi-source, independently measured). ROCm is ~2x slower than Vulkan on Strix Point. CPU-only is 2.59 t/s.",
+      "confidence": "high",
+      "sources": [
+        "hypotheses/h3-perf-vs-igpu/findings.md",
+        "https://msf.github.io/blogpost/local-llm-performance-framework13.html",
+        "https://www.localscore.ai/accelerator/721"
+      ]
+    },
+    {
+      "finding": "AMD's reference hybrid design routes prefill to NPU (compute-dense, 136-409 tok/s measured on 8B) and decode to iGPU (bandwidth-bound, 17-21 tok/s). The NPU's decisive real-world advantage is TTFT, not raw decode throughput.",
+      "confidence": "high",
+      "sources": [
+        "hypotheses/h7-kv-cache-tradeoff/findings.md",
+        "https://www.amd.com/en/developer/resources/technical-articles/2025/hybrid-npu-igpu-optimized-agent-on-amd-ryzen-ai-powered-pc-.html",
+        "https://www.hardware-corner.net/amd-targets-faster-local-llms/"
+      ]
+    },
+    {
+      "finding": "XDNA2 on-chip SRAM is 4 MB (up to ~12 MB with weight+buffer tiles), orders of magnitude below any practical KV cache — 8B Q4 KV is 32 MB at 1K context. BUT degradation is gradual (~2% at 4K, ~5% at 8K, ~17% at 32K for 8B GQA), not a cliff, because GQA shrinks KV 4x and bandwidth dominates compute.",
+      "confidence": "medium",
+      "sources": [
+        "hypotheses/h7-kv-cache-tradeoff/findings.md",
+        "https://docs.kernel.org/accel/amdxdna/amdnpu.html",
+        "https://lmcache.ai/kv_cache_calculator.html"
+      ]
+    },
+    {
+      "finding": "FastFlowLM cannot run arbitrary GGUF or HuggingFace models — only its own curated model zoo (Q4_1 format, pre-compiled NPU binaries downloaded via `flm pull`). No LoRA, no fine-tunes, no custom quants. This is the decisive ecosystem limitation vs iGPU llama.cpp.",
+      "confidence": "high",
+      "sources": [
+        "hypotheses/h2-fastflowlm-arch/findings.md",
+        "https://fastflowlm.com/"
+      ]
+    },
+    {
+      "finding": "Required system config: set `DefaultLimitMEMLOCK=infinity` in /etc/systemd/system.conf, do NOT boot with `amd_iommu=off`. Full health-check one-liner: `lspci -nn | grep -E '1022:(1502|17f[0-3])'; ls /lib/firmware/amdnpu/; sudo dmesg | grep -iE 'amdxdna|npu.sbin'; ls -l /dev/accel/accel0`.",
+      "confidence": "high",
+      "sources": [
+        "hypotheses/h1-kernel-stack/findings.md",
+        "hypotheses/h4-firmware-gate/findings.md",
+        "https://community.frame.work/t/guide-use-npu-xdna2-with-arch-linux-and-fastflowlm/80879"
+      ]
+    }
+  ],
+  "open_questions": [
+    "No independently measured 8B NPU decode number exists — interpolation from (1B=66, 3B=28, 20B=19) suggests ~20-25 t/s but the 20B anchor is an MoE activation-sparsity artifact and may not generalize to dense 8B.",
+    "NPU power (<2W) is vendor-reported; Linux 7.1 is the first kernel to expose per-NPU power via ioctl, so independent wattage measurement on Linux is not yet possible as of April 2026.",
+    "Whether in-tree amdxdna on kernel 6.18/6.19 is fully functional for Strix Point LLM workloads, or whether amdxdna-dkms (AUR) is actually required — lemonade-server and FastFlowLM docs recommend DKMS on 6.18/6.19 specifically but the reason is not documented.",
+    "Whether Krackan Point (NPU6) firmware protocol negotiation actually succeeds at runtime when using the shared NPU4 firmware directory (amdnpu/17f0_10/) — not independently tested in our sources.",
+    "Whether `flm pull` downloads pre-compiled NPU binaries or compiles on-device — the 14-16 MB runtime size suggests pre-compiled download from a FastFlowLM-operated registry, unconfirmed.",
+    "Status of AMD's Early Access Linux VitisAI runtime (announced May 2025) as of April 2026 — gated behind registration.",
+    "FastFlowLM closed-binary kernel supply-chain trust is a production deployment concern for morphist.",
+    "Streaming SSE / model name mapping / auth compatibility of FastFlowLM's OpenAI-compatible API with the specific adapter layer morphist needs — not verified end-to-end."
+  ],
+  "contradictions": [
+    "FastFlowLM claims <2W total CPU+NPU while running full decode on small models (H2, H3), but AMD's reference hybrid design explicitly routes decode to the iGPU because the NPU SRAM can't hold KV cache (H7). Three possible reconciliations: (a) FastFlowLM implements its own hybrid scheduler and <2W is net system draw with iGPU doing decode, (b) FastFlowLM runs everything on NPU for small models where it fits in ~90 GB/s bandwidth budget (physically plausible at 1B/Q4), (c) both depending on model size. We don't know which is correct; the practical impact is that the <2W figure may not generalize to dense 8B+ models.",
+    "H1 concludes that in-tree amdxdna on kernel 6.19 is sufficient 'in principle' for the driver, but lemonade-server and FastFlowLM install docs explicitly recommend amdxdna-dkms (AUR) for kernels 6.18/6.19, and the original Framework forum guide used linux-git with the drm-misc-fixes branch as its base — implying the mainline 6.19 driver is missing patches. Cut hypothesis H9 (kernel 6.19 regression) may deserve a second look. Practical mitigation: try in-tree first, fall back to DKMS if /dev/accel/accel0 is absent, and be aware that DKMS needs npu.dev.sbin firmware from drm-firmware amd-ipu-staging which is NOT in linux-firmware-other."
+  ],
+  "hypotheses_explored": 5,
+  "hypotheses_total": 5,
+  "verification_status": "PASS_WITH_WARNINGS",
+  "output_dir": "/home/dorje/work/AI/morphist/docs/research/npu-xdna2-archlinux-fastflowlm"
+}
