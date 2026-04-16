@@ -1,1 +1,23 @@
-.omc
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+
+# AIE build artifacts
+build/
+*.xclbin
+*.elf
+*.o
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+
+# OMC state
+.omc/
