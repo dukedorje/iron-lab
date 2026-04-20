@@ -30,7 +30,6 @@ def generate_mlir_module():
     """Build the vector-add IRON program and return the MLIR module."""
     from aie.iron import ObjectFifo, Program, Runtime, Worker
     from aie.iron.device import NPU2
-    from aie.iron.placers import SequentialPlacer
     from aie.iron.controlflow import range_
 
     N = 1024          # total vector length
@@ -72,7 +71,7 @@ def generate_mlir_module():
 
     dev = NPU2()
     prog = Program(dev, rt)
-    module = prog.resolve_program(SequentialPlacer())
+    module = prog.resolve_program()
     return module
 
 
@@ -125,9 +124,9 @@ def run_on_npu(xclbin_path: Path, insts_path: Path):
     # Allocate NPU-accessible tensors
     from aie.utils import tensor as npu_tensor
 
-    a = npu_tensor(np.arange(N, dtype=dtype))
-    b = npu_tensor(np.full(N, 10, dtype=dtype))
-    c = npu_tensor(np.zeros(N, dtype=dtype))
+    a = npu_tensor(np.arange(N, dtype=dtype), dtype=dtype)
+    b = npu_tensor(np.full(N, 10, dtype=dtype), dtype=dtype)
+    c = npu_tensor(np.zeros(N, dtype=dtype), dtype=dtype)
 
     # Execute on NPU (blocking)
     kernel(a, b, c)

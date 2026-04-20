@@ -7,6 +7,9 @@ dist/
 
 # AIE build artifacts
 build/
+third_party/
+my_install/
+install/
 *.xclbin
 *.elf
 *.o
