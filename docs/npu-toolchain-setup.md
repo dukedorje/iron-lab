@@ -1,5 +1,44 @@
 # NPU Toolchain Setup
 
+## Quick start
+
+```bash
+# 1. Install just (Arch):  pacman -S just
+# 2. Onboard:
+just install-deps        # uv sync — Python deps (numpy, onnx, llvm-aie, …)
+just fetch-sources       # clones mlir-aie, xdna-driver, XRT into third_party/
+just build-mlir-aie      # ~20-40 min source build
+just build-pyxrt         # compiles pyxrt for venv Python 3.12
+just wire-mlir-aie       # writes .pth file pointing at the source build
+
+# Hardware-specific (sudo, only on an NPU host):
+just install-firmware    # one-time
+just build-xdna-driver
+just load-driver         # per-boot
+
+# 3. Verify:
+just check               # NPU diagnostic
+just hello               # vector add on NPU — should print "PASS"
+```
+
+`just install-toolchain` chains the userspace steps above. `just --list` shows
+all recipes. The Justfile is the supported entry point — see also "Why not
+`uv run`" below.
+
+## Why not `uv run`
+
+`uv run python …` resyncs from `uv.lock` on every invocation. Earlier this
+project listed `mlir-aie` (the v1.3.1 wheel) as a uv dependency, which meant
+`uv run` would reinstall the wheel and shadow our source build via the
+`aie.pth` file the wheel ships. Symptom: `AttributeError: type object
+'AnyComputeTile' has no attribute 'col'` at MLIR generation.
+
+Fix shipped: `mlir-aie` was removed from `pyproject.toml` (the wheel can't
+work here anyway — it was built against XRT 2.18, we run 2.21.75). The
+source build at `third_party/mlir-aie/install/` is wired into the venv via
+`mlir-aie-local.pth`, and `just run …` uses `.venv/bin/python` directly with
+the right `PATH`, never `uv run`.
+
 ## Hardware
 
 - **Device**: RyzenAI NPU6 (Krackan Point), PCI `1022:17f0` rev 0x20

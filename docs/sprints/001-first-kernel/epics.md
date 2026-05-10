@@ -2,6 +2,8 @@
 
 ## Epic 1: Toolchain & Hardware Validation
 
+Status: done
+
 **Goal:** Prove the full path works: uv env → mlir-aie → IRON → Peano → xclbin → XRT → NPU → correct result.
 
 ### Story 1.1: Project Python environment setup
@@ -45,6 +47,8 @@
 ---
 
 ## Epic 2: Depthwise Conv 1D Kernel
+
+Status: in-progress
 
 **Goal:** Implement, validate, and measure the first real Parakeet operator on the NPU.
 
