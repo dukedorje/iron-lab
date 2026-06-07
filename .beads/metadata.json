@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "parakeet_aie",
+  "project_id": "3e4459a6-54c8-46f3-9df9-9792197abfe6"
+}
