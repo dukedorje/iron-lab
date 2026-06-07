@@ -22,5 +22,11 @@ dependencies = [
 # See docs/npu-toolchain-setup.md and the Justfile (`just install-toolchain`).
 # llvm-aie (Peano) IS a uv dep — that nightly wheel is correct for our setup.
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "npu_required: mark test as requiring a physical NPU device (skip with --no-npu)",
+]
+
 [tool.uv.sources]
 llvm-aie = { url = "https://github.com/Xilinx/llvm-aie/releases/download/nightly/llvm_aie-21.0.0.2026040201+986b3623-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl" }

@@ -141,32 +141,33 @@ header "5. MEMLOCK Limit (Required for XRT)"
 # XRT requires RLIMIT_MEMLOCK=unlimited for DMA buffer allocation.
 # Without this, xclbin loading fails with EPERM.
 
-SYSTEMD_CONF="/etc/systemd/system.conf"
-if [[ -f "$SYSTEMD_CONF" ]]; then
-    MEMLOCK_LINE=$(command grep -i "DefaultLimitMEMLOCK" "$SYSTEMD_CONF" 2>/dev/null || true)
-    if echo "$MEMLOCK_LINE" | command grep -qi "infinity"; then
-        record_pass "DefaultLimitMEMLOCK=infinity is set in $SYSTEMD_CONF"
-    else
-        record_warn "DefaultLimitMEMLOCK is NOT set to infinity in $SYSTEMD_CONF"
-        warn "  XRT/amdxdna memory allocation will fail without this."
-        info "  To fix, add to $SYSTEMD_CONF:"
-        info "    DefaultLimitMEMLOCK=infinity"
-        info "  Then run: sudo systemctl daemon-reexec && sudo reboot"
-        if [[ -n "$MEMLOCK_LINE" ]]; then
-            info "  Current setting: $MEMLOCK_LINE"
-        fi
-    fi
-else
-    record_warn "$SYSTEMD_CONF not found — cannot verify MEMLOCK limit"
-    info "  DefaultLimitMEMLOCK=infinity is required for XRT DMA buffer allocation."
-fi
-
-# Also check current process limit
+# Check the live limit first — if already unlimited, no config change needed.
 SOFT_LOCK=$(ulimit -l 2>/dev/null || echo "unknown")
 if [[ "$SOFT_LOCK" == "unlimited" ]]; then
-    info "  Current session MEMLOCK (ulimit -l): unlimited"
+    record_pass "MEMLOCK is unlimited (ulimit -l: unlimited)"
+    info "  No systemd config change required."
 else
     info "  Current session MEMLOCK (ulimit -l): ${SOFT_LOCK} kB  (not unlimited)"
+    SYSTEMD_CONF="/etc/systemd/system.conf"
+    if [[ -f "$SYSTEMD_CONF" ]]; then
+        MEMLOCK_LINE=$(command grep -i "DefaultLimitMEMLOCK" "$SYSTEMD_CONF" 2>/dev/null || true)
+        if echo "$MEMLOCK_LINE" | command grep -qi "infinity"; then
+            record_warn "DefaultLimitMEMLOCK=infinity is set in $SYSTEMD_CONF but ulimit -l is not unlimited yet"
+            info "  A reboot or daemon-reexec may be needed to apply the setting."
+        else
+            record_warn "MEMLOCK is not unlimited and DefaultLimitMEMLOCK is NOT set to infinity in $SYSTEMD_CONF"
+            warn "  XRT/amdxdna memory allocation will fail without this."
+            info "  To fix, add to $SYSTEMD_CONF:"
+            info "    DefaultLimitMEMLOCK=infinity"
+            info "  Then run: sudo systemctl daemon-reexec && sudo reboot"
+            if [[ -n "$MEMLOCK_LINE" ]]; then
+                info "  Current setting: $MEMLOCK_LINE"
+            fi
+        fi
+    else
+        record_warn "$SYSTEMD_CONF not found and ulimit -l is not unlimited"
+        info "  DefaultLimitMEMLOCK=infinity is required for XRT DMA buffer allocation."
+    fi
 fi
 
 # ─── 6. XRT check ─────────────────────────────────────────────────────────────
@@ -191,11 +192,18 @@ for xrt_path in /opt/xilinx/xrt /usr/local/xrt /opt/xrt; do
     fi
 done
 
-# Check for Python XRT bindings
+# Check for Python XRT bindings (system xrt module)
 if python3 -c "import xrt" 2>/dev/null; then
     XRT_FOUND=true
     PY_VER=$(python3 -c "import xrt; print(getattr(xrt, '__version__', 'installed'))" 2>/dev/null || echo "installed")
     XRT_TOOLS+=("Python xrt module: $PY_VER")
+fi
+
+# Check for source-built pyxrt (project .venv or active venv)
+if python3 -c "import pyxrt" 2>/dev/null; then
+    XRT_FOUND=true
+    PYXRT_VER=$(python3 -c "import pyxrt; print(getattr(pyxrt, '__version__', 'installed'))" 2>/dev/null || echo "installed")
+    XRT_TOOLS+=("Python pyxrt module (source-built): $PYXRT_VER")
 fi
 
 if $XRT_FOUND; then
@@ -204,12 +212,13 @@ if $XRT_FOUND; then
         info "  $t"
     done
 else
-    record_warn "XRT not found (xbutil, xrt-smi, /opt/xilinx/xrt, python xrt module)"
+    record_warn "XRT not found (xbutil, xrt-smi, /opt/xilinx/xrt, python xrt/pyxrt module)"
     info "  XRT is needed to load xclbin kernels onto the NPU."
     info "  Install options:"
     info "    - AUR: yay -S xrt-bin  (Arch Linux)"
     info "    - AMD: https://github.com/Xilinx/XRT/releases"
     info "    - ryzenai-sw bundle: https://github.com/amd/RyzenAI-SW"
+    info "    - Source build: see scripts/build-pyxrt.sh (activates via .venv)"
 fi
 
 # ─── 7. Summary ───────────────────────────────────────────────────────────────

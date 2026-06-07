@@ -58,11 +58,12 @@ VEC = 64  # int8 lanes per vector for AIE2P element-wise ops
 # ---------------------------------------------------------------------------
 
 def load_weights_signed():
-    """Load the ONNX-extracted weights and return ((K, C) int8, zero_point).
+    """Load the ONNX-extracted weights and return ((K, C) int16, zero_point).
 
     The ONNX initializer is uint8 with a scalar zero_point.  The depthwise
-    conv kernel works in signed int8 with the weight zero-point pre-subtracted
-    on the host, so we cast to int32, subtract zp, and clip to [-128, 127].
+    conv kernel works with the weight zero-point pre-subtracted on the host.
+    We use INT16 weights (Story 2.3) so that the single parakeet weight that
+    would overflow int8 (w=0, zp=197 -> signed=-197) is preserved exactly.
 
     Layout massage:
         original   (C, 1, K)  -- depthwise has 1 input channel per group
@@ -78,22 +79,14 @@ def load_weights_signed():
     if w_u8.shape != (C, 1, K):
         raise ValueError(f"unexpected weight shape: {w_u8.shape}")
 
-    w_i32 = w_u8.astype(np.int32) - zp
-    # The parakeet weights are mostly tightly clustered around 0 once zp is
-    # subtracted (mean ~0, |w|<60 for 99.99%) but a single outlier (-197)
-    # falls below int8.  Clipping it to int8 range is a known deviation from
-    # ONNX semantics, acceptable for the smoke tier (Story 2.2); Story 2.3
-    # will need INT16 weights or a different requantization to be bit-exact.
-    n_outside = int(np.sum((w_i32 < -128) | (w_i32 > 127)))
-    if n_outside > 0:
-        print(
-            f"  [warn] weights: clipping {n_outside}/{w_i32.size} entries to int8 "
-            f"(orig min={int(w_i32.min())} max={int(w_i32.max())}); deferred to Story 2.3"
-        )
-    w_clipped = np.clip(w_i32, -128, 127)
-    w_kc = w_clipped.reshape(C, K).transpose(1, 0).astype(np.int8)
+    # Cast to int32 for subtraction, then store as int16 -- no clipping needed.
+    # The full signed range of the parakeet weights after zp subtraction is
+    # comfortably within int16 (observed min=-197, max=+58).
+    w_i16 = (w_u8.astype(np.int32) - zp).astype(np.int16)
+    w_kc = w_i16.reshape(C, K).transpose(1, 0)
     w_kc = np.ascontiguousarray(w_kc)
     assert w_kc.shape == (K, C)
+    assert w_kc.dtype == np.int16
     return w_kc, zp
 
 
@@ -119,12 +112,15 @@ def build_program(T_out: int):
     in_total = T_out * K * C
     out_total = T_out * C
     w_total = K * C
-    win_size = K * C   # one input window
-    row_size = C       # one output row
+    win_size = K * C   # one input window (int8)
+    row_size = C       # one output row   (int8)
 
-    in_ty = np.ndarray[(in_total,), np.dtype[np.int8]]
+    in_ty  = np.ndarray[(in_total,),  np.dtype[np.int8]]
     out_ty = np.ndarray[(out_total,), np.dtype[np.int8]]
-    w_ty = np.ndarray[(w_total,), np.dtype[np.int8]]
+    # Weights are INT16 (Story 2.3 fix): avoids clipping the single outlier
+    # weight that is -197 after zp subtraction, outside int8 range.
+    # Tile DM cost: K*C*2 = 18432 B (up from 9216 B int8); budget still ~38 KB.
+    w_ty   = np.ndarray[(w_total,),   np.dtype[np.int16]]
 
     win_ty = np.ndarray[(win_size,), np.dtype[np.int8]]
     row_ty = np.ndarray[(row_size,), np.dtype[np.int8]]
@@ -134,7 +130,7 @@ def build_program(T_out: int):
     of_w = ObjectFifo(w_ty, depth=1, name="dwconv_w")
 
     # External C++ kernel -- one call processes one output timestep.
-    # arg_types signature: (window_in, weights, row_out, shift, bias)
+    # arg_types signature: (window_in, weights_i16, row_out, shift, bias)
     dwconv_step = ExternalFunction(
         "dwconv_1d_step",
         source_file=str(KERNEL_CC),
@@ -232,8 +228,8 @@ def run_on_npu(xclbin_path: Path, insts_path: Path, T_out: int):
     from aie.utils.npukernel import NPUKernel
 
     T_in = T_out + K - 1
-    w_kc, _w_zp = load_weights_signed()
-    w_flat = np.ascontiguousarray(w_kc).reshape(-1)
+    w_kc, _w_zp = load_weights_signed()   # (K, C) int16
+    w_flat = np.ascontiguousarray(w_kc).reshape(-1)  # flat int16
 
     kernel = NPUKernel(xclbin_path, insts_path, kernel_name="MLIR_AIE")
 
@@ -243,7 +239,7 @@ def run_on_npu(xclbin_path: Path, insts_path: Path, T_out: int):
         """Invoke the kernel on a (T_in, C) signed int8 input."""
         windows = expand_windows(input_padded, T_out)
         in_buf = npu_tensor(windows, dtype=np.int8)
-        w_buf = npu_tensor(w_flat, dtype=np.int8)
+        w_buf = npu_tensor(w_flat, dtype=np.int16)
         out_buf = npu_tensor(np.zeros(T_out * C, dtype=np.int8), dtype=np.int8)
         kernel(in_buf, w_buf, out_buf)
         return np.array(out_buf, dtype=np.int8).reshape(T_out, C)

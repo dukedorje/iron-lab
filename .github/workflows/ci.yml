@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  # ── Job 1: MLIR generation (no NPU hardware required) ─────────────────────
+  # Validates that IRON programs compile to valid MLIR.
+  # NOTE: This job requires a self-hosted runner with the mlir-aie toolchain
+  # installed (just install-toolchain). The toolchain is ~20 GB and cannot be
+  # bootstrapped inside a vanilla GitHub-hosted runner in a reasonable time.
+  # To enable this job on github-hosted runners, pre-build a Docker image with
+  # the toolchain baked in and reference it here.
+  mlir-gen:
+    name: MLIR generation (no NPU)
+    runs-on: [self-hosted, mlir-aie]
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false   # third_party sources are built separately
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Install Python dependencies
+        run: uv sync
+
+      - name: Wire mlir-aie into venv
+        # Re-runs the .pth wiring in case the runner's toolchain path changed.
+        run: just wire-mlir-aie
+
+      - name: Verify MLIR generation for dwconv_1d (no NPU)
+        # --no-run stops after MLIR/xclbin generation; no NPU device needed.
+        run: just run kernels/conv/dwconv_1d.py --no-run
+
+  # ── Job 2: NPU smoke tests (self-hosted runner with NPU device) ────────────
+  # Optional — not required for PR merge. Runs full end-to-end on real hardware.
+  npu-smoke:
+    name: NPU smoke tests
+    runs-on: [self-hosted, npu]
+    # This job is informational only; failures do not block merges.
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Install Python dependencies
+        run: just install-deps
+
+      - name: NPU diagnostics
+        run: just check
+
+      - name: Hello vector-add smoke test
+        run: just hello
+
+      - name: dwconv correctness tests
+        run: just test tests/correctness/

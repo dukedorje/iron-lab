@@ -42,6 +42,25 @@ See `docs/vision.md` for the long version.
 | `tests/` | (empty) Unit, correctness, and regression tests |
 | `examples/` | (empty) `hello-matmul` and friends |
 
+## Prerequisites
+
+Before running kernels on the NPU, ensure the following system requirement is met:
+
+**MEMLOCK limit** — XRT requires `RLIMIT_MEMLOCK=unlimited` for DMA buffer allocation. Without it, xclbin loading fails with `EPERM`. Check your current limit with `ulimit -l`. If it is not `unlimited`, add this line to `/etc/systemd/system.conf`:
+
+```
+DefaultLimitMEMLOCK=infinity
+```
+
+Then apply it:
+
+```bash
+sudo systemctl daemon-reexec
+sudo reboot
+```
+
+Run `tools/npu-check.sh` to verify this and other NPU readiness checks.
+
 ## License
 
 Dual-licensed under **MIT OR Apache-2.0**, at your option. See [`LICENSE-MIT`](./LICENSE-MIT) and [`LICENSE-APACHE`](./LICENSE-APACHE). This follows the Rust ecosystem convention and preserves both Apache's explicit patent grant (which matters here because the project touches hardware interfaces and implements documented accelerator behavior) and MIT's simplicity and GPLv2 compatibility.
