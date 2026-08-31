@@ -4,10 +4,10 @@ Matches [amd/IRON](https://github.com/amd/IRON): one directory per operator.
 
 ```
 operators/<name>/
-  op.py          # name, target, buffer sizes, weight load
+  op.py          # name, target, GEOMETRY (smoke | parakeet), buffer sizes
   design.py      # IRON ObjectFifos + Worker + compile/run
   reference.py   # CPU ground truth
-  test.py        # NPU vs reference (pytest.mark.npu_required)
+  test.py        # CPU self-check; NPU vs reference (pytest.mark.npu_required)
 aie_kernels/aie2p/<name>.cc   # Peano C++ tile kernel
 common/compile.py             # aiecc + ExternalFunction
 ```

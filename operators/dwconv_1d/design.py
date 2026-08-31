@@ -44,6 +44,8 @@ import numpy as np
 
 # Repo root, used to locate the weight fixture without depending on cwd.
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 KERNEL_CC = REPO_ROOT / "aie_kernels" / "aie2p" / "dwconv_1d.cc"
 WEIGHTS_NPZ = REPO_ROOT / "reference" / "fixtures" / "dwconv_weights.npz"
 
@@ -173,30 +175,11 @@ def build_program(T_out: int):
 # ---------------------------------------------------------------------------
 
 def compile_program(module, dwconv_kernel, work_dir: Path):
-    """Compile both the C++ tile kernel and the MLIR module.
-
-    Mirrors what ``@iron.jit`` does internally: compile the
-    ``ExternalFunction`` to an .o in the work dir, then run aiecc on the
-    MLIR module so its ``link_with`` reference resolves to that .o.
-    """
-    from aie.utils.compile.utils import (
-        compile_external_kernel,
-        compile_mlir_module,
+    """Compile C++ tile kernel + MLIR module via the shared helper."""
+    from common.compile import compile_external_and_module
+    return compile_external_and_module(
+        module, dwconv_kernel, work_dir, stem="dwconv_1d"
     )
-
-    xclbin_path = work_dir / "dwconv_1d.xclbin"
-    insts_path = work_dir / "dwconv_1d_insts.bin"
-
-    # Target arch is fixed by the chosen device (NPU2 / Krackan -> aie2p).
-    compile_external_kernel(dwconv_kernel, str(work_dir), target_arch="aie2p")
-
-    compile_mlir_module(
-        mlir_module=module,
-        insts_path=str(insts_path),
-        xclbin_path=str(xclbin_path),
-        work_dir=str(work_dir),
-    )
-    return xclbin_path, insts_path
 
 
 # ---------------------------------------------------------------------------

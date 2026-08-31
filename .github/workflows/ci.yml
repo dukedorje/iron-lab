@@ -37,9 +37,14 @@ jobs:
         # Re-runs the .pth wiring in case the runner's toolchain path changed.
         run: just wire-mlir-aie
 
-      - name: Verify MLIR generation for dwconv_1d (no NPU)
+      - name: Verify MLIR generation for operators (no NPU)
         # --no-run stops after MLIR/xclbin generation; no NPU device needed.
-        run: just run kernels/conv/dwconv_1d.py --no-run
+        run: |
+          shopt -s nullglob
+          for d in operators/*/design.py; do
+            echo "=== $d --no-run ==="
+            just run "$d" --no-run
+          done
 
   # ── Job 2: NPU smoke tests (self-hosted runner with NPU device) ────────────
   # Optional — not required for PR merge. Runs full end-to-end on real hardware.

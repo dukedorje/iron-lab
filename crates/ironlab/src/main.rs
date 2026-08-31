@@ -447,6 +447,7 @@ const OP_PY: &str = r#""""Operator contract for {NAME}."""
 
 NAME = "{NAME}"
 TARGET = "npu2"  # Krackan / Strix family
+GEOMETRY = "smoke"  # or "parakeet"
 "#;
 
 const DESIGN_PY: &str = r#""""IRON design for {NAME}. Emit MLIR / compile via common.compile."""

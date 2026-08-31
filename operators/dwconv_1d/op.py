@@ -4,12 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import numpy as np
-
 from .design import load_weights_signed as _load
 
 NAME = "dwconv_1d"
 TARGET = "npu2"
+GEOMETRY = "parakeet"  # C=1024, K=9 matches encoder first conv
 C = 1024
 K = 9
 VEC = 64

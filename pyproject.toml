@@ -23,7 +23,9 @@ dependencies = [
 # llvm-aie (Peano) IS a uv dep — that nightly wheel is correct for our setup.
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+pythonpath = ["."]
+testpaths = ["tests", "operators"]
+python_files = ["test_*.py", "*_test.py", "test.py"]
 markers = [
     "npu_required: mark test as requiring a physical NPU device (skip with --no-npu)",
 ]
