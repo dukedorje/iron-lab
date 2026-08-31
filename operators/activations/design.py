@@ -23,8 +23,8 @@ Tile DM cost: 2 * 1024 * 2 (depth) = 4096 bytes -- negligible.
 
 Run with::
 
-    just run kernels/activations/activations.py
-    just run kernels/activations/activations.py --activation gelu
+    just run operators/activations/design.py
+    just run operators/activations/design.py --activation gelu
 """
 
 from __future__ import annotations

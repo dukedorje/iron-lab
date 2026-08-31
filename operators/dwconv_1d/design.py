@@ -28,7 +28,7 @@ under 30 KB.
 
 Run with::
 
-    just run kernels/conv/dwconv_1d.py
+    just run operators/dwconv_1d/design.py
 """
 
 from __future__ import annotations

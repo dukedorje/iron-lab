@@ -1,0 +1,27 @@
+# Versions proven on Krackan / NPU6 (PCI 1022:17f0 rev 0x20).
+# `just fetch-sources` checks these revisions out.
+# `ironlab doctor` prints this file.
+
+[pins]
+# IRON / mlir-aie (source build; do not use the PyPI wheel)
+mlir_aie_git = "https://github.com/Xilinx/mlir-aie"
+mlir_aie_rev = "b2fc5aa5eda35877ddbcce110708dc138410d642"
+
+# Out-of-tree amdxdna; must match XRT userspace
+xdna_driver_git = "https://github.com/amd/xdna-driver"
+xdna_driver_rev = "beb9e450fe123ecdf395453971576179cedcf1dd"
+
+# XRT source used to build pyxrt against Python 3.12
+xrt_git = "https://github.com/Xilinx/XRT"
+xrt_rev = "82a29bd90ff9233653532ca2243c28c7764b2680"
+
+# Distro / installed XRT userspace this tree was tested against
+xrt_version = "2.21.75"
+
+# Peano (llvm-aie) wheel — listed in pyproject.toml [tool.uv.sources]
+peano_version = "21.0.0.2026040201+986b3623"
+peano_wheel = "https://github.com/Xilinx/llvm-aie/releases/download/nightly/llvm_aie-21.0.0.2026040201+986b3623-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+
+# Krackan firmware blob expected by the out-of-tree driver
+firmware_url = "https://gitlab.com/kernel-firmware/drm-firmware/-/raw/amd-ipu-staging/amdnpu/17f0_10/1.7_npu.sbin.1.1.2.64"
+firmware_install = "/lib/firmware/amdnpu/17f0_10/npu.dev.sbin"

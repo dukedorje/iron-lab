@@ -1,5 +1,7 @@
 # Agent Instructions
 
+This tree is **IRON Lab** (publish as `WorldTreeNetwork/iron-lab`). Binary `ironlab`. Parakeet is `operators/`, not a separate runtime. Do not vendor `third_party/`.
+
 This project uses **bd** (beads) for issue tracking. Run `bd prime` for full workflow context.
 
 ## Quick Reference

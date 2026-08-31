@@ -25,9 +25,9 @@ The response is not to write more tests. It's to make every kernel **observable 
 - End-to-end integration tests: run a golden audio file through the full pipeline, compare the transcript token-by-token against a reference transcript.
 
 **Reference sources:**
-- `reference/numpy_kernels/` — hand-rolled NumPy implementations of each op. These are the layer-level ground truth. They are allowed to be slow; they are not allowed to be wrong.
-- `reference/nemo_reference.py` — the NeMo `parakeet-tdt-0.6b-v2` model running on CPU. This is the end-to-end ground truth for transcription.
-- `tests/golden_audio/` — a small, fixed set of LibriSpeech dev-clean samples + their expected transcripts. Committed to the repo so tests are reproducible without network access.
+- `operators/<name>/reference.py` — hand-rolled NumPy for that op. Allowed to be slow; not allowed to be wrong.
+- `tests/correctness/` — NPU vs reference. Skip with `just test --no-npu`.
+- `reference/fixtures/` — extracted weights (e.g. dwconv). End-to-end NeMo / golden audio is deferred with the ASR host crate.
 
 **Tolerance policy:**
 - Integer kernels: bit-exact. No exceptions.

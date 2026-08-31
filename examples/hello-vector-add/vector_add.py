@@ -7,8 +7,8 @@ It uses pure IRON element-wise ops (no external C++ kernel), targeting a single
 compute tile on NPU2 (Krackan Point / NPU6).
 
 Usage:
-    cd /home/dorje/work/AI/parakeet-aie
-    uv run python examples/hello-vector-add/vector_add.py
+    just hello
+    just run examples/hello-vector-add/vector_add.py
 """
 
 from __future__ import annotations

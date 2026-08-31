@@ -25,7 +25,7 @@ Total SRAM: ~256 B + stack scratch for float intermediates.  Trivially fits.
 
 Run with::
 
-    just run kernels/attention/softmax.py
+    just run operators/softmax/design.py
 """
 
 from __future__ import annotations

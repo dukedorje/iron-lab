@@ -34,7 +34,7 @@ The host provides:
 
 Run with::
 
-    just run kernels/conv/pointwise_conv.py
+    just run operators/pointwise_conv/design.py
 """
 
 from __future__ import annotations

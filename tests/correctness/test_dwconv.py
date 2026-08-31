@@ -34,15 +34,11 @@ from typing import Dict, Tuple
 import numpy as np
 import pytest
 
-# Make the kernels package importable regardless of cwd.
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-# Reference CPU implementation (Story 2.1).
-from reference.numpy_kernels.dwconv_1d import dwconv_1d_int8  # noqa: E402
-
-# NPU kernel driver (Story 2.2 + 2.3).
-from kernels.conv.dwconv_1d import (  # noqa: E402
+from operators.dwconv_1d.reference import dwconv_1d_int8  # noqa: E402
+from operators.dwconv_1d.design import (  # noqa: E402
     C,
     K,
     build_program,

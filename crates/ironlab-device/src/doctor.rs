@@ -199,10 +199,30 @@ pub fn run() -> DoctorReport {
         }),
     }
 
+    checks.push(Check {
+        name: "toolchain pins".into(),
+        status: CheckStatus::Pass,
+        detail: pins_summary(),
+        hint: Some("see toolchain-pins.toml; just fetch-sources checks these revs out".into()),
+    });
+
     DoctorReport {
         checks,
         pkg_manager: pkg,
     }
+}
+
+const TOOLCHAIN_PINS: &str = include_str!("../../../toolchain-pins.toml");
+
+fn pins_summary() -> String {
+    TOOLCHAIN_PINS
+        .lines()
+        .filter(|l| {
+            let t = l.trim();
+            !t.is_empty() && !t.starts_with('#') && t.contains('=')
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 fn udev_hint(pkg: Option<&str>) -> String {

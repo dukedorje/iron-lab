@@ -26,8 +26,9 @@ install/
 # OS
 .DS_Store
 
-# OMC state
+# OMC / local agent state (do not publish)
 .omc/
+.metacoding/
 
 # Beads / Dolt files (added by bd init)
 .dolt/

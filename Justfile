@@ -1,4 +1,4 @@
-# parakeet-aie — onboarding & dev tasks
+# IRON Lab — onboarding & dev tasks
 #
 # Install just:  pacman -S just  |  cargo install just  |  brew install just
 # List recipes:  just            (or `just --list`)
@@ -68,12 +68,9 @@ install-toolchain: install-deps fetch-sources build-mlir-aie build-pyxrt wire-ml
 install-deps:
     uv sync
 
-# Clone third_party repositories. Idempotent.
+# Clone third_party repositories at the revisions in toolchain-pins.toml.
 fetch-sources:
-    mkdir -p third_party
-    test -d {{mlir_aie_src}}    || git clone https://github.com/Xilinx/mlir-aie {{mlir_aie_src}}
-    test -d {{xdna_driver_src}} || git clone --recursive https://github.com/amd/xdna-driver {{xdna_driver_src}}
-    test -d {{xrt_src}}         || git clone -b 2024.2 https://github.com/Xilinx/XRT {{xrt_src}}
+    bash scripts/fetch-sources.sh
 
 # Build mlir-aie from source against the llvm-aie (Peano) wheel — long-running (20-40 min).
 build-mlir-aie:
@@ -98,11 +95,14 @@ wire-mlir-aie:
 
 # ─── Sudo / hardware ──────────────────────────────────────────────────────
 
-# Download the matching NPU firmware (one-time, requires sudo).
+# Download the matching NPU firmware (one-time, requires sudo). URL from toolchain-pins.toml.
 install-firmware:
-    @echo "Downloading npu.dev.sbin (430KB) to /lib/firmware/amdnpu/17f0_10/"
-    sudo wget -O /lib/firmware/amdnpu/17f0_10/npu.dev.sbin \
-        "https://gitlab.com/kernel-firmware/drm-firmware/-/raw/amd-ipu-staging/amdnpu/17f0_10/1.7_npu.sbin.1.1.2.64"
+    #!/usr/bin/env bash
+    set -euo pipefail
+    url=$(grep '^firmware_url' toolchain-pins.toml | cut -d'"' -f2)
+    dest=$(grep '^firmware_install' toolchain-pins.toml | cut -d'"' -f2)
+    echo "Downloading npu.dev.sbin to $dest"
+    sudo wget -O "$dest" "$url"
 
 # Swap in the out-of-tree amdxdna driver (per boot, requires sudo).
 load-driver:

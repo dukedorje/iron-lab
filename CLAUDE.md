@@ -52,18 +52,25 @@ bd close <id>         # Complete work
 
 ## Build & Test
 
-_Add your build and test commands here_
-
 ```bash
-# Example:
-# npm install
-# npm test
+just install-toolchain   # userspace: uv, mlir-aie source, pyxrt
+just check               # or: cargo run -p ironlab -- doctor --plain
+just hello
+just run operators/dwconv_1d/design.py --no-run
+just test --no-npu
+just test tests/correctness/   # needs NPU
 ```
+
+Do **not** use `uv run` (it can reinstall a mismatched mlir-aie wheel). Use `just run` / `just test`.
 
 ## Architecture Overview
 
-_Add a brief overview of your project architecture_
+IRON Lab (`WorldTreeNetwork/iron-lab`): IRON/Peano kernel lab for AMD NPU6 (Krackan). Binary `ironlab`. Parakeet is `operators/` + `aie_kernels/aie2p/`, not a host crate. Occupancy is an exclusive flock. See `docs/architecture.md`.
 
 ## Conventions & Patterns
 
-_Add your project-specific conventions here_
+- Operator layout: `operators/<name>/{op,design,reference,test}.py`
+- Tile C++: `aie_kernels/aie2p/<name>.cc`
+- Compile: `common.compile.compile_external_and_module`
+- NPU tests: `pytest.mark.npu_required` (skip with `--no-npu`)
+- Pins: `toolchain-pins.toml`

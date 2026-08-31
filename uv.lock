@@ -103,7 +103,7 @@ wheels = [
 ]
 
 [[package]]
-name = "parakeet-aie"
+name = "ironlab"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

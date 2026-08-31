@@ -1,6 +1,6 @@
 # Foundations: How to Think About AIE
 
-> This document is the intellectual starting point for `parakeet-aie`. It builds from one constraint to a complete mental model for designing AIE kernels. Everything else in the project — architecture, roadmap, operator designs — rests on the framing here.
+> This document is the intellectual starting point for IRON Lab (this repo). It builds from one constraint to a complete mental model for designing AIE kernels. Everything else in the project — architecture, roadmap, operator designs — rests on the framing here.
 >
 > Grounded in Phase A (Kung, Halide, Exo, Eyeriss, TPU), Phase B (mental models), and Phase C (XDNA2 reality check). See `docs/research/` for the raw findings.
 

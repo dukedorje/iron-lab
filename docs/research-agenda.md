@@ -1,6 +1,6 @@
 # Research Agenda
 
-> **Status:** living document. The literature tree, mental models, and phase plan below describe the intellectual territory for `parakeet-aie`. Individual deep dives live in [`docs/theory/`](./theory/). External research synthesis lives in [`docs/research/`](./research/).
+> **Status:** living document. The literature tree below is the intellectual territory for **IRON Lab** (this repo; formerly sketched as `parakeet-aie`). Individual deep dives live in [`docs/theory/`](./theory/). External research synthesis lives in [`docs/research/`](./research/). Parakeet remains the first-party operator set, not the product.
 
 ## Purpose
 

@@ -6,7 +6,7 @@ This is not a model compiler. It is not FastFlowLM. It is the missing Linux path
 
 **Supported target today:** Krackan Point / NPU6 (`1022:17f0` rev `0x20`, IRON `npu2` / aie2p). Other AMD NPUs may show up in `ironlab doctor`; they are not a compile/load guarantee.
 
-Parakeet ASR is a **first-party operator set** in this lab (`operators/dwconv_1d`), not the product. A host that wants transcription (Papyrus) will load a bundle later.
+Parakeet ASR is a **first-party operator set** in this lab (`operators/`), not the product. A host that wants transcription (Papyrus) will load a bundle later.
 
 License: **MIT OR Apache-2.0**.
 
@@ -64,4 +64,4 @@ Pins used here: XRT 2.21.75, Peano (`llvm-aie`) nightly wheel in `pyproject.toml
 
 ## Split / publish
 
-Intended public repo: `WorldTreeNetwork/iron-lab`. This tree is the lab. Do not vendor `third_party/`. Dual MIT/Apache already in-tree.
+Intended public repo: `WorldTreeNetwork/iron-lab`. This tree is the lab. Do not vendor `third_party/` (see `toolchain-pins.toml` + `just fetch-sources`). Dual MIT/Apache already in-tree.

@@ -22,7 +22,7 @@ Total: ~10 KB -- well under the 64 KB AIE2P tile DM limit.
 
 Run with::
 
-    just run kernels/layernorm/layernorm.py
+    just run operators/layernorm/design.py
 """
 
 from __future__ import annotations

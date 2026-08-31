@@ -22,7 +22,7 @@ are streamed in and C rows are streamed out, one full tile per call.
 
 Run with::
 
-    just run kernels/matmul/gemm.py
+    just run operators/gemm/design.py
 """
 
 from __future__ import annotations

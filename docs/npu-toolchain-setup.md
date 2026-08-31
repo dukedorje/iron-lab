@@ -49,14 +49,14 @@ This tree was proven on a Framework Laptop 16, kernel 6.19, XRT 2.21.75. Distro 
 
 The NPU requires four aligned components:
 
-| Component | Version | Source |
-|-----------|---------|--------|
-| **Kernel driver** (amdxdna.ko) | 2.21.75 (out-of-tree) | Built from `github.com/amd/xdna-driver` tag `2.21.75` |
-| **XRT** (libxrt_coreutil) | 2.21.75 | Arch `xrt` package |
-| **XRT XDNA plugin** (libxrt_driver_xdna) | 2.21.75 | Arch `xrt-plugin-amdxdna` package |
-| **mlir-aie** (IRON compiler) | main (built from source) | `github.com/Xilinx/mlir-aie` |
-| **Peano** (llvm-aie, LLVM for AIE cores) | 21.0.0 | Wheel from `github.com/Xilinx/llvm-aie/releases/nightly` |
-| **pyxrt** (Python XRT bindings) | 2.21.75 | Compiled from XRT source against Python 3.12 |
+Canonical pins: [`toolchain-pins.toml`](../toolchain-pins.toml) (`just fetch-sources`, printed by `ironlab doctor`).
+
+| Component | Pin | Source |
+|-----------|-----|--------|
+| **Kernel driver** (amdxdna.ko) | xdna-driver `beb9e450` | `github.com/amd/xdna-driver` (out-of-tree; must match XRT) |
+| **XRT** userspace | 2.21.75 | distro package; pyxrt built from XRT `82a29bd9` |
+| **mlir-aie** (IRON) | `b2fc5aa5` | source build; **not** the PyPI wheel |
+| **Peano** (llvm-aie) | `21.0.0.2026040201+986b3623` | nightly wheel in `pyproject.toml` |
 
 ### Why the in-tree driver doesn't work
 
