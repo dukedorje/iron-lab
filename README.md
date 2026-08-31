@@ -1,74 +1,67 @@
-# parakeet-aie
+# IRON Lab
 
-An open-source runtime for **NVIDIA Parakeet ASR models** on **AMD AI Engine** NPUs (the hardware behind Ryzen AI XDNA2 and Versal parts).
+Open toolset for **developing, loading, and occupying** AMD AI Engine programs on Ryzen AI NPUs.
 
-> **Status:** Design & research phase. No working code yet. This repository currently contains only vision, architecture, and research artifacts. See `docs/roadmap.md` for the plan.
+This is not a model compiler. It is not FastFlowLM. It is the missing Linux path to write IRON/Peano tile kernels, keep two processes from clobbering a loaded design, and check whether the NPU is actually usable.
 
-## What this is
+**Supported target today:** Krackan Point / NPU6 (`1022:17f0` rev `0x20`, IRON `npu2` / aie2p). Other AMD NPUs may show up in `ironlab doctor`; they are not a compile/load guarantee.
 
-- A from-scratch, permissively-licensed runtime for running NVIDIA's Parakeet TDT family of ASR models on AMD's AI Engine tile arrays
-- Built on the open-source [`mlir-aie`](https://github.com/Xilinx/mlir-aie) / IRON toolchain — **no proprietary closed kernels**
-- **Instrumentation-first**: every kernel ships with microbenchmarks, cycle counts, and DMA traces as part of its contract
-- Eventually a backend for local-first AI applications that need always-warm, low-power ASR
+Parakeet ASR is a **first-party operator set** in this lab (`operators/dwconv_1d`), not the product. A host that wants transcription (Papyrus) will load a bundle later.
 
-## What this isn't
+License: **MIT OR Apache-2.0**.
 
-- Not an LLM inference engine — [FastFlowLM](https://github.com/FastFlowLM/FastFlowLM) already does that well, and competing with it is not the goal
-- Not a general ML compiler — this is specific to Parakeet-family models on AI Engine hardware
-- Not production ready — it doesn't even exist yet
+## What works on this machine (2026-08-31)
 
-## Why
-
-Parakeet is a small (~600M params), convolution-heavy, streaming-native ASR model with **no autoregressive KV cache**. Those properties make it an almost ideal match for AI Engine's dataflow-first architecture, where convolutions map cleanly to tile pipelines and the KV-cache-vs-SRAM problem that defeats LLM decode simply doesn't exist.
-
-As of April 2026, **nobody ships an open Parakeet runtime for any NPU**. AMD's official Linux software stack is in "early access" limbo; the one working NPU LLM runtime (FastFlowLM) is a curated model zoo with proprietary kernels and no SDK for adding new models. The gap is worth filling, and Parakeet is the right vehicle because the architecture fit is near-perfect.
-
-See `docs/vision.md` for the long version.
-
-## Quick map
-
-| Directory | Purpose |
+| Piece | Status |
 |---|---|
-| `docs/vision.md` | Why this project exists and what success looks like |
-| `docs/architecture.md` | Planned layer cake, abstractions, escape hatches |
-| `docs/aie-programming-model.md` | Primer on AI Engine programming (VLIW + dataflow + SIMD, not SIMT) |
-| `docs/roadmap.md` | Phased bootstrapping plan |
-| `docs/testing-and-instrumentation.md` | How we test and profile at each layer |
-| `docs/research/` | Background research inherited from the `morphist` project |
-| `kernels/` | (empty) mlir-aie kernel sources |
-| `crates/` | (empty) Rust host runtime |
-| `reference/` | (empty) CPU reference implementations used as ground truth |
-| `tools/` | (empty) Benchmark, profile, and correctness-comparison utilities |
-| `tests/` | (empty) Unit, correctness, and regression tests |
-| `examples/` | (empty) `hello-matmul` and friends |
+| `just check` / `ironlab doctor` | NPU6 present, firmware, amdxdna, memlock, XRT 2.21.75 |
+| `just hello` | vector-add on the NPU |
+| dwconv 1D (C=1024, K=9, T=32 and T=375) | bit-exact vs NumPy |
+| Occupancy | XRT **allows** two processes to run kernels at once (`load_axlf` ENOTSUP). Advisory flock is the protection. |
+| Full Parakeet encoder / audio→text | not built |
 
-## Prerequisites
-
-Before running kernels on the NPU, ensure the following system requirement is met:
-
-**MEMLOCK limit** — XRT requires `RLIMIT_MEMLOCK=unlimited` for DMA buffer allocation. Without it, xclbin loading fails with `EPERM`. Check your current limit with `ulimit -l`. If it is not `unlimited`, add this line to `/etc/systemd/system.conf`:
-
-```
-DefaultLimitMEMLOCK=infinity
-```
-
-Then apply it:
+## Grab this (end user)
 
 ```bash
-sudo systemctl daemon-reexec
-sudo reboot
+cargo run -p ironlab -- doctor --plain
+cargo run -p ironlab -- status --plain
+cargo run -p ironlab -- load path/to/design.xclbin   # holds until Ctrl-C
 ```
 
-Run `tools/npu-check.sh` to verify this and other NPU readiness checks.
+`ironlab load` takes an exclusive occupancy lock, then tries `xrtDeviceLoadXclbinFile`. On XDNA that load currently returns ENOTSUP (NPU is not a classic FPGA bitstream). The lock still matters: IRON/`NPUKernel` will happily run two clients at once and clobber the array.
 
-## License
+## Kernel authors
 
-Dual-licensed under **MIT OR Apache-2.0**, at your option. See [`LICENSE-MIT`](./LICENSE-MIT) and [`LICENSE-APACHE`](./LICENSE-APACHE). This follows the Rust ecosystem convention and preserves both Apache's explicit patent grant (which matters here because the project touches hardware interfaces and implements documented accelerator behavior) and MIT's simplicity and GPLv2 compatibility.
+```bash
+just install-toolchain   # userspace: uv, mlir-aie source, pyxrt
+just check
+just hello
+ironlab init my_op
+# edit operators/my_op/{op,design,reference,test}.py
+# add aie_kernels/aie2p/my_op.cc
+just run operators/dwconv_1d/design.py --no-run
+just test tests/correctness/          # skip NPU with --no-npu
+```
 
-Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this work by you, as defined in the Apache-2.0 license, shall be dual-licensed as above, without any additional terms or conditions.
+Operator layout (same as [amd/IRON](https://github.com/amd/IRON)): see `operators/README.md`.
 
-## Related reading
+Do **not** use `uv run` — it can reinstall a mismatched mlir-aie wheel over the source build. Use `just run` / `just test`.
 
-- [AMD XDNA2 research synthesis](./docs/research/npu-xdna2-archlinux-fastflowlm/synthesis.md) — driver, firmware, ecosystem as of April 2026
-- [mlir-aie](https://github.com/Xilinx/mlir-aie) — the underlying open compiler toolchain
-- [NVIDIA NeMo Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) — the model family this project targets
+## Toolchain facts (any distro)
+
+Four pieces must version-match: `amdxdna` kernel module, XRT userspace, XRT XDNA plugin, NPU firmware. In-tree Linux `amdxdna` can lag userspace and fail with mailbox `EINVAL`. Firmware name `npu.dev.sbin` vs `npu.sbin` is a real split. `RLIMIT_MEMLOCK` must be unlimited or xclbin load fails with EPERM.
+
+`ironlab doctor` prints hints for apt / dnf / pacman / zypper. Arch is one tested distro, not the identity of the project.
+
+Pins used here: XRT 2.21.75, Peano (`llvm-aie`) nightly wheel in `pyproject.toml`, mlir-aie built from source under `third_party/` (gitignored — clone at install).
+
+## Neighbours
+
+- [Xilinx/mlir-aie](https://github.com/Xilinx/mlir-aie) — compiler / IRON
+- [amd/IRON](https://github.com/amd/IRON) — LLM operator library on the same compiler
+- [Scottcjn/open-xdna](https://github.com/Scottcjn/open-xdna) — XDNA1 Linux bring-up
+- [ryzen-npu-linux](https://github.com/Jonas-Augustinus-Linus/ryzen-npu-linux) — IREE+IRON pins (Krackan not mapped there)
+
+## Split / publish
+
+Intended public repo: `WorldTreeNetwork/iron-lab`. This tree is the lab. Do not vendor `third_party/`. Dual MIT/Apache already in-tree.

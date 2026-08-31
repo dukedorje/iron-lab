@@ -71,6 +71,7 @@ extern "C" void pointwise_conv_step_scalar(int8_t   *restrict in,   // (C_in,)  
   }
 }
 
+#ifdef POINTWISE_VECTOR
 // ------------------------------------------------------------------ vector --
 // int8 activations x int16 weights -> acc32.
 // Strategy: for each output element j, reduce across C_in using VEC=64
@@ -118,6 +119,7 @@ extern "C" void pointwise_conv_step_vector(int8_t   *restrict in,
     out[j] = sat8(sum);
   }
 }
+#endif  // POINTWISE_VECTOR
 
 // ----------------------------------------------------------------- dispatch --
 extern "C" void pointwise_conv_step(int8_t   *restrict in,
@@ -128,9 +130,10 @@ extern "C" void pointwise_conv_step(int8_t   *restrict in,
                                     int32_t            shift,
                                     int32_t            bias)
 {
-#ifdef POINTWISE_SCALAR
-  pointwise_conv_step_scalar(in, w, out, C_in, C_out, shift, bias);
-#else
+#ifdef POINTWISE_VECTOR
   pointwise_conv_step_vector(in, w, out, C_in, C_out, shift, bias);
+#else
+  // Scalar is the default: Peano 21 crashes on the gather + reduce_add vector path.
+  pointwise_conv_step_scalar(in, w, out, C_in, C_out, shift, bias);
 #endif
 }

@@ -88,7 +88,7 @@ def build_program(T: int, D: int):
             in_buf = of_in.acquire(1)
             out_buf = of_out.acquire(1)
             # in_zp=0, out_scale=1/256 (matches NumPy reference default)
-            softmax_fn(in_buf, out_buf, D, 0, np.float32(1.0 / 256.0))
+            softmax_fn(in_buf, out_buf, D, 0, 1.0 / 256.0)
             of_in.release(1)
             of_out.release(1)
 

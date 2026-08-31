@@ -67,57 +67,44 @@ def build_program(T: int):
 
     in_ty    = np.ndarray[(in_total,),  np.dtype[np.int8]]
     out_ty   = np.ndarray[(out_total,), np.dtype[np.int8]]
-    gamma_ty = np.ndarray[(C,),         np.dtype[np.float32]]
-    beta_ty  = np.ndarray[(C,),         np.dtype[np.float32]]
+    # Pack gamma||beta into one fifo: a compute tile only has 2 inbound DMA
+    # channels (in + params). Separate gamma/beta fifos need 3 and fail aiecc.
+    gb_ty    = np.ndarray[(2 * C,),     np.dtype[np.float32]]
 
     row_in_ty  = np.ndarray[(row_size,), np.dtype[np.int8]]
     row_out_ty = np.ndarray[(row_size,), np.dtype[np.int8]]
 
-    of_in    = ObjectFifo(row_in_ty,  depth=2, name="ln_in")
-    of_out   = ObjectFifo(row_out_ty, depth=2, name="ln_out")
-    of_gamma = ObjectFifo(gamma_ty,   depth=1, name="ln_gamma")
-    of_beta  = ObjectFifo(beta_ty,    depth=1, name="ln_beta")
+    of_in  = ObjectFifo(row_in_ty,  depth=2, name="ln_in")
+    of_out = ObjectFifo(row_out_ty, depth=2, name="ln_out")
+    of_gb  = ObjectFifo(gb_ty,      depth=1, name="ln_gb")
 
-    # External C++ kernel -- one call processes one row (timestep).
-    # arg_types signature: (row_in, gamma, beta, row_out, C_dim)
+    # arg_types: (row_in, gamma||beta, row_out, C_dim)
     layernorm_step = ExternalFunction(
         "layernorm_step",
         source_file=str(KERNEL_CC),
-        arg_types=[row_in_ty, gamma_ty, beta_ty, row_out_ty, np.int32],
+        arg_types=[row_in_ty, gb_ty, row_out_ty, np.int32],
         include_dirs=[cxx_header_path()],
     )
 
-    def core_body(of_in, of_gamma, of_beta, of_out, ln_fn):
-        # Acquire gamma and beta once -- stationary parameters.
-        gamma_buf = of_gamma.acquire(1)
-        beta_buf = of_beta.acquire(1)
+    def core_body(of_in, of_gb, of_out, ln_fn):
+        gb_buf = of_gb.acquire(1)
         for _ in range_(T):
             in_buf = of_in.acquire(1)
             out_buf = of_out.acquire(1)
-            ln_fn(in_buf, gamma_buf, beta_buf, out_buf, C)
+            ln_fn(in_buf, gb_buf, out_buf, C)
             of_in.release(1)
             of_out.release(1)
-        of_gamma.release(1)
-        of_beta.release(1)
+        of_gb.release(1)
 
     worker = Worker(
         core_body,
-        fn_args=[
-            of_in.cons(),
-            of_gamma.cons(),
-            of_beta.cons(),
-            of_out.prod(),
-            layernorm_step,
-        ],
+        fn_args=[of_in.cons(), of_gb.cons(), of_out.prod(), layernorm_step],
     )
 
     rt = Runtime()
-    with rt.sequence(in_ty, gamma_ty, beta_ty, out_ty) as (
-        in_arr, gamma_arr, beta_arr, out_arr,
-    ):
+    with rt.sequence(in_ty, gb_ty, out_ty) as (in_arr, gb_arr, out_arr):
         rt.start(worker)
-        rt.fill(of_gamma.prod(), gamma_arr)
-        rt.fill(of_beta.prod(), beta_arr)
+        rt.fill(of_gb.prod(), gb_arr)
         rt.fill(of_in.prod(), in_arr)
         rt.drain(of_out.cons(), out_arr, wait=True)
 
@@ -181,10 +168,10 @@ def run_on_npu(xclbin_path: Path, insts_path: Path, T: int):
         """Invoke the kernel on a (T, C) signed int8 input."""
         in_flat = np.ascontiguousarray(input_rows.reshape(-1))
         in_buf = npu_tensor(in_flat, dtype=np.int8)
-        g_buf = npu_tensor(gamma_arr.copy(), dtype=np.float32)
-        b_buf = npu_tensor(beta_arr.copy(), dtype=np.float32)
         out_buf = npu_tensor(np.zeros(T * C, dtype=np.int8), dtype=np.int8)
-        kernel(in_buf, g_buf, b_buf, out_buf)
+        gb = np.concatenate([gamma_arr, beta_arr]).astype(np.float32)
+        gb_buf = npu_tensor(np.ascontiguousarray(gb), dtype=np.float32)
+        kernel(in_buf, gb_buf, out_buf)
         return np.array(out_buf, dtype=np.int8).reshape(T, C)
 
     # --- 1. Constant input -> zero output with identity params ----------------

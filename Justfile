@@ -37,6 +37,10 @@ hello:
 test *ARGS:
     PATH="$AIE_PATH:$PATH" {{venv}}/bin/python -m pytest {{ARGS}}
 
+# IRON Lab CLI (doctor / status / load). Built with cargo.
+ironlab *ARGS:
+    cargo run -q -p ironlab -- {{ARGS}}
+
 # NPU diagnostic: PCI device, driver, firmware, MEMLOCK, XRT.
 check:
     bash tools/npu-check.sh

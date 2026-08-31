@@ -13,7 +13,7 @@
 //
 // Layout details:
 //   - D = attention dimension (configurable, default 64 for smoke test).
-//   - Scalar version uses expf() from <cmath>.
+//   - Scalar version uses aie_exp() (Peano has no float libm).
 //
 // Tile DM budget (D=64):
 //   Input  ObjectFifo: D int8  = 64 B, depth=2 -> 128 B
@@ -39,7 +39,28 @@
 #include <stdint.h>
 
 #include <aie_api/aie.hpp>
-#include <cmath>
+
+// Peano's AIE2P libc++ has no expf. Range-reduced Taylor is enough for smoke.
+static inline float aie_exp(float x) {
+    if (x > 16.0f)
+        return 8886110.5f;
+    if (x < -16.0f)
+        return 0.0f;
+    const float ln2 = 0.69314718056f;
+    const float inv_ln2 = 1.44269504089f;
+    float nf = x * inv_ln2;
+    int n = (int)(nf >= 0.0f ? nf + 0.5f : nf - 0.5f);
+    float r = x - (float)n * ln2;
+    float r2 = r * r;
+    float er = 1.0f + r + r2 * (0.5f + r * (1.0f / 6.0f + r * (1.0f / 24.0f + r / 120.0f)));
+    union {
+        float f;
+        int32_t i;
+    } u;
+    u.f = er;
+    u.i += n << 23;
+    return u.f;
+}
 
 // ------------------------------------------------------------------ scalar --
 static inline int8_t sat8(int32_t v) {
@@ -68,7 +89,7 @@ extern "C" void softmax_step_scalar(int8_t  *restrict in,
   float exp_buf[1024];  // max supported D
   for (int d = 0; d < D; ++d) {
     float v = static_cast<float>(in[d] - in_zp) - max_val;
-    float e = expf(v);
+    float e = aie_exp(v);
     exp_buf[d] = e;
     exp_sum += e;
   }

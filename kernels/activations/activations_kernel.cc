@@ -28,11 +28,43 @@
 #define NOCPP
 
 #include <stdint.h>
-#include <cmath>
 
 #include <aie_api/aie.hpp>
 
 constexpr int C_CHANNELS = 1024;
+
+// Peano's AIE2P libc++ has no float libm (expf/tanhf/roundf). Scalar
+// approximations live here so the smoke kernels compile.
+
+static inline float aie_exp(float x) {
+    if (x > 16.0f)
+        return 8886110.5f;
+    if (x < -16.0f)
+        return 0.0f;
+    const float ln2 = 0.69314718056f;
+    const float inv_ln2 = 1.44269504089f;
+    float nf = x * inv_ln2;
+    int n = (int)(nf >= 0.0f ? nf + 0.5f : nf - 0.5f);
+    float r = x - (float)n * ln2;
+    float r2 = r * r;
+    float er = 1.0f + r + r2 * (0.5f + r * (1.0f / 6.0f + r * (1.0f / 24.0f + r / 120.0f)));
+    union {
+        float f;
+        int32_t i;
+    } u;
+    u.f = er;
+    u.i += n << 23;
+    return u.f;
+}
+
+static inline float aie_tanh(float x) {
+    float e = aie_exp(2.0f * x);
+    return (e - 1.0f) / (e + 1.0f);
+}
+
+static inline int32_t aie_round_i32(float x) {
+    return (int32_t)(x >= 0.0f ? x + 0.5f : x - 0.5f);
+}
 
 // ------------------------------------------------------------------ helpers --
 
@@ -43,7 +75,7 @@ static inline int8_t sat8(int32_t v) {
 }
 
 static inline float sigmoid_f(float x) {
-    return 1.0f / (1.0f + expf(-x));
+    return 1.0f / (1.0f + aie_exp(-x));
 }
 
 // -------------------------------------------------------------------- SiLU --
@@ -57,7 +89,7 @@ static void silu_step_scalar(const int8_t* __restrict__ in,
     for (int c = 0; c < C_dim; ++c) {
         float x_f = static_cast<float>(static_cast<int32_t>(in[c]) - in_zp);
         float y_f = x_f * sigmoid_f(x_f);
-        out[c] = sat8(static_cast<int32_t>(roundf(y_f / out_scale)));
+        out[c] = sat8(aie_round_i32(y_f / out_scale));
     }
 }
 
@@ -93,8 +125,8 @@ static void gelu_step_scalar(const int8_t* __restrict__ in,
     for (int c = 0; c < C_dim; ++c) {
         float x = static_cast<float>(static_cast<int32_t>(in[c]) - in_zp);
         float inner = GELU_FACTOR * (x + GELU_COEFF * x * x * x);
-        float y_f = 0.5f * x * (1.0f + tanhf(inner));
-        out[c] = sat8(static_cast<int32_t>(roundf(y_f / out_scale)));
+        float y_f = 0.5f * x * (1.0f + aie_tanh(inner));
+        out[c] = sat8(aie_round_i32(y_f / out_scale));
     }
 }
 

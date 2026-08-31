@@ -1,0 +1,17 @@
+[package]
+name = "ironlab"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "CLI for the IRON kernel lab"
+
+[[bin]]
+name = "ironlab"
+path = "src/main.rs"
+
+[dependencies]
+ironlab-device.workspace = true
+clap.workspace = true
+crossterm.workspace = true
+ratatui.workspace = true
+ctrlc = { workspace = true }

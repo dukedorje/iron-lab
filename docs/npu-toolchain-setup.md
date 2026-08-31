@@ -41,9 +41,9 @@ the right `PATH`, never `uv run`.
 
 ## Hardware
 
-- **Device**: RyzenAI NPU6 (Krackan Point), PCI `1022:17f0` rev 0x20
-- **BDF**: `0000:c3:00.1`
-- **Platform**: Framework Laptop 16, Arch Linux, kernel 6.19.11
+Supported **programming** target: **NPU6 / Krackan Point** (PCI `1022:17f0` rev `0x20`). Doctor will *detect* Phoenix (`1502`), Strix (`17f0` rev `10`), and Halo (rev `11`) but those are not a compile/load guarantee.
+
+This tree was proven on a Framework Laptop 16, kernel 6.19, XRT 2.21.75. Distro is not part of the identity — `ironlab doctor` branches hints on apt / dnf / pacman / zypper.
 
 ## Component Stack
 

@@ -206,6 +206,7 @@ def compiled_kernel(request):
     ("ones_input",     "all-ones uint8 (= INPUT_ZP+1 -> signed +1)"),
     ("ramp_input",     "ramp 0..127 tiled across C"),
 ], ids=["random", "zero", "ones", "ramp"])
+@pytest.mark.npu_required
 def test_dwconv_correctness(compiled_kernel, distribution, desc, capsys):
     """NPU output must match CPU reference: bit-exact OR max |diff| <= 1."""
     T_out, xclbin, insts = compiled_kernel

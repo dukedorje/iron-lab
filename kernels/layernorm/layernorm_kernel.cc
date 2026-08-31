@@ -60,11 +60,15 @@ static inline float f_sqrt(float x) {
 }
 
 extern "C" void layernorm_step_scalar(int8_t   *restrict in,
-                                      float    *restrict gamma,
-                                      float    *restrict beta,
+                                      float    *restrict gb,   // gamma[C] || beta[C]
                                       int8_t   *restrict out,
                                       int32_t            C_dim)
 {
+  // Packed so we only need 2 tile DMA inputs (in + gb). A compute tile
+  // has 2 inbound DMA channels; separate gamma/beta fifos would need 3.
+  float *restrict gamma = gb;
+  float *restrict beta = gb + C_dim;
+
   // Pass 1: compute mean
   float sum = 0.0f;
   for (int c = 0; c < C_dim; ++c) {
@@ -97,6 +101,7 @@ extern "C" void layernorm_step_scalar(int8_t   *restrict in,
   }
 }
 
+#ifdef LAYERNORM_VECTOR
 // ------------------------------------------------------------------ vector --
 // Strategy:
 //   Pass 1: load int8 -> convert to float32 -> reduce_add for sum -> mean
@@ -179,17 +184,18 @@ extern "C" void layernorm_step_vector(int8_t   *restrict in,
     ::aie::store_v(out + v * VEC_I8, result);
   }
 }
+#endif  // LAYERNORM_VECTOR
 
 // ----------------------------------------------------------------- dispatch --
 extern "C" void layernorm_step(int8_t   *restrict in,
-                               float    *restrict gamma,
-                               float    *restrict beta,
+                               float    *restrict gb,
                                int8_t   *restrict out,
                                int32_t            C_dim)
 {
-#ifdef LAYERNORM_SCALAR
-  layernorm_step_scalar(in, gamma, beta, out, C_dim);
+#ifdef LAYERNORM_VECTOR
+  layernorm_step_vector(in, gb, gb + C_dim, out, C_dim);
 #else
-  layernorm_step_vector(in, gamma, beta, out, C_dim);
+  // Scalar is the default: Peano cannot compile aie::to_fixed<int32_t> on float16-lane acc.
+  layernorm_step_scalar(in, gb, out, C_dim);
 #endif
 }
