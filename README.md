@@ -64,4 +64,4 @@ Pins used here: XRT 2.21.75, Peano (`llvm-aie`) nightly wheel in `pyproject.toml
 
 ## Split / publish
 
-Public repo: [WorldTreeNetwork/iron-lab](https://github.com/WorldTreeNetwork/iron-lab). This tree is the lab. Do not vendor `third_party/` (see `toolchain-pins.toml` + `just fetch-sources`). Dual MIT/Apache already in-tree.
+Public repo: [WorldTreeNetwork/iron-lab](https://github.com/WorldTreeNetwork/iron-lab). Site: [worldtreenetwork.github.io/iron-lab](https://worldtreenetwork.github.io/iron-lab/). This tree is the lab. Do not vendor `third_party/` (see `toolchain-pins.toml` + `just fetch-sources`). Dual MIT/Apache already in-tree.

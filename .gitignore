@@ -18,6 +18,10 @@ install/
 *.elf
 *.o
 
+# Site (SvelteKit)
+site/node_modules/
+site/.svelte-kit/
+
 # Editor
 .vscode/
 .idea/

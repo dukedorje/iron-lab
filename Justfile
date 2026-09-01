@@ -41,6 +41,15 @@ test *ARGS:
 ironlab *ARGS:
     cargo run -q -p ironlab -- {{ARGS}}
 
+# Public site (SvelteKit SSG). Dev server; build with `just site-build`.
+site:
+    npm --prefix site install
+    npm --prefix site run dev
+
+site-build:
+    npm --prefix site install
+    BASE_PATH=/iron-lab npm --prefix site run build
+
 # NPU diagnostic: PCI device, driver, firmware, MEMLOCK, XRT.
 check:
     bash tools/npu-check.sh

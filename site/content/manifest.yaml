@@ -1,0 +1,13 @@
+# Ordered list of markdown files the site publishes.
+# Add a .md next to this file, then list it here.
+home: home.md
+pages:
+  - lab.md
+  - hardware.md
+  - cli.md
+  - occupancy.md
+  - operators.md
+  - toolchain.md
+  - start.md
+  - parakeet.md
+  - neighbors.md
