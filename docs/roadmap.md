@@ -13,7 +13,7 @@ Lab first. Parakeet encoder and Papyrus ASR stay deferred until the public iron-
 
 ## Next (public lab)
 
-- [ ] Publish https://github.com/WorldTreeNetwork/iron-lab (`parakeet-aie-rev.15`)
+- [x] Publish https://github.com/WorldTreeNetwork/iron-lab (`parakeet-aie-rev.15`)
 - [ ] Bundle compile pipeline: xclbin + manifest `ironlab` can list/load (`parakeet-aie-bod`)
 - [ ] Wire `ironlab build` / `ironlab test` to `operators/*/design.py` instead of telling people to use `just`
 
